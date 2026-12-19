@@ -1,4 +1,5 @@
 import json
+from contextlib import closing
 import shutil
 import sqlite3
 import sys
@@ -58,7 +59,7 @@ class BackendTests(unittest.TestCase):
         status, body = self.request("/api/events")
         self.assertEqual(status, 200)
         self.assertEqual(json.loads(body)["count"], 1)
-        with sqlite3.connect(self.root / "orbit.sqlite3") as db:
+        with closing(sqlite3.connect(self.root / "orbit.sqlite3")) as db:
             self.assertEqual(db.execute("SELECT planet FROM events").fetchone()[0], 2)
             self.assertEqual(db.execute("SELECT count(*) FROM model_runs").fetchone()[0], 2)
             self.assertEqual(db.execute("PRAGMA integrity_check").fetchone()[0], "ok")
