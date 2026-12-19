@@ -39,3 +39,7 @@ The first hosted run encountered a Windows SQLite lock during temporary-director
 4. Test all eight manual selections, zoom, reset, pause, supernova, keyboard and mouse. Ensure the user can read Model Lab at 1366×768.
 5. Validate logs persist across restart and report observed results, actual FPS/latency where available. Record failed cases instead of inventing success.
 6. Commit local fixes as separate stages with brief descriptive body and push. Never commit webcam photos, assets cache, tokens, personal data or runtime database.
+
+## Camera launch update
+
+[Camera startup fix (7b440b1)](https://github.com/ronnie0507/GestureUniverse/commit/7b440b12ebda11b6f8e130cd3d5d0e2213d6139d) changes Windows startup to prefer Brave, opens the localhost page with a camera-request flag, and requests getUserMedia before pulling recognition assets. Permission/preview and recognition status are separate. The test now checks automatic startup, actual tracking-engine readiness with a virtual camera, stop and restart. [Hosted verification 50533715538](https://github.com/ronnie0507/GestureUniverse/actions/runs/50533715538) passed all tests. The physical laptop camera prompt still needs local verification.
