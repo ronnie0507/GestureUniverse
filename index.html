@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Orbit • Solar explorer</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<div id="sky"></div><canvas id="scene" aria-label="Interactive solar system. Drag to rotate and scroll to zoom."></canvas>
+<header><div class="logo"><svg viewBox="0 0 50 50" width="38" height="38" fill="none" stroke="currentColor" stroke-width="2"><circle cx="25" cy="25" r="15"/><ellipse cx="25" cy="25" rx="25" ry="7" transform="rotate(-34 25 25)"/><circle cx="43" cy="12" r="3" fill="currentColor"/></svg> ORBIT</div>
+<nav><button id="explore" class="active">Explorer</button><button id="lab">Model lab</button><button id="guide">Gestures</button></nav>
+<button id="cam"><span class="dot"></span><span id="cameraLabel">Enable camera</span></button></header>
+<main>
+<section id="intro"><div class="eyebrow" id="number">SOLAR SYSTEM</div>
+<h1 id="title">Saturn</h1><p id="info"></p><div id="stats"></div>
+<button id="overview" class="accent">View solar system ↗</button></section>
+<aside><div class="flex"><div class="eyebrow">HAND TRACKING</div><small id="live">OFF</small></div>
+<div class="preview"><video id="feed" muted playsinline></video><canvas id="joints" width="400" height="300"></canvas>
+<div id="empty"><svg viewBox="0 0 64 64" width="54" height="54" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M7 19V8h12m26 0h12v11M7 45v11h12m26 0h12V45M22 34V19a3 3 0 0 1 6 0v12-17a3 3 0 0 1 6 0v17-14a3 3 0 0 1 6 0v15-9a3 3 0 1 1 6 0v15c0 20-20 19-24 9l-8-12c-2-4 2-7 5-4l6 6"/></svg>Camera is off</div></div>
+<div class="flex"><b id="gesture">Manual mode</b><span id="confidence">—</span></div><div class="meter"><i id="bar"></i></div>
+<div id="hint">Drag to rotate · Scroll to zoom</div>
+<button id="recheck">System check</button><div class="tools"><button id="burst">✧ Supernova</button><button id="reset">↺ Reset</button></div>
+</aside>
+</main>
+<section id="checks" hidden><div class="flex"><strong>System check</strong><button id="hideChecks" aria-label="Dismiss diagnostics">✕</button></div>
+<div id="dbCheck">Database · Checking…</div><div id="modelCheck">Models · Checking…</div><div id="renderCheck">3D · Checking…</div><div id="camCheck">Camera · Off</div><div id="handCheck">Tracking · Waiting</div>
+<button id="testCam" class="accent">Test webcam</button></section><div id="toast" role="status">Preparing the solar system…</div>
+<footer><button id="previous" aria-label="Previous planet">‹</button><div id="rail"></div><button id="next" aria-label="Next planet">›</button></footer>
+<dialog id="modal"><div class="flex"><h2 id="modalTitle"></h2><button id="close" aria-label="Close">✕</button></div><div id="content"></div></dialog>
+<script src="neural.js"></script><script src="app.js"></script></body></html>
