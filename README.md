@@ -21,3 +21,9 @@ The installer and live webcam still require a local Windows test. Test scores ar
 
 ## Development stages
 The Git history records source recovery, trained models, backend, frontend and verification. Details are in `DL_Training/`. Windows and live webcam acceptance are pending.
+
+## Local startup
+
+Clone this repository into `D:\GestureUniverse` (or open that existing checkout), install Python 3.11 or newer if needed, then double-click `Start.cmd`. The server prints a localhost URL and opens the browser. Ctrl+C stops it. `CacheAssets.cmd` downloads vendor assets ahead of a demonstration. Node is optional for running the included model tests and retraining.
+
+See [DL training and metrics](DL_Training/README.md), [integration](DL_Training/Integration.md), and [development stages and tests](DL_Training/Development_Stages.md).
