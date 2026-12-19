@@ -1,5 +1,5 @@
 """Orbit local web service. Standard library only, Python 3.11+."""
-import json, sqlite3, threading, webbrowser, urllib.request, sys
+import json, sqlite3, threading, webbrowser, urllib.request, sys, os, shutil, subprocess
 from contextlib import closing
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -136,6 +136,22 @@ def check():
             db.execute("INSERT INTO model_runs(name,dataset,metrics_json) VALUES(?,?,?) ON CONFLICT(name) DO UPDATE SET dataset=excluded.dataset,metrics_json=excluded.metrics_json",(key,m['source'],json.dumps(metrics)))
     assert history()['count']>=0
     print('SQLite and model files verified.')
+def open_browser(url):
+    """Prefer Brave when installed; otherwise use the system browser."""
+    if os.name=='nt':
+        candidates=[shutil.which('brave.exe')]
+        for key in ('LOCALAPPDATA','PROGRAMFILES','PROGRAMFILES(X86)'):
+            folder=os.environ.get(key)
+            if folder:
+                candidates.append(str(Path(folder)/'BraveSoftware'/'Brave-Browser'/'Application'/'brave.exe'))
+        for candidate in candidates:
+            if candidate and Path(candidate).is_file():
+                try:
+                    subprocess.Popen([candidate,'--new-window',url])
+                    return
+                except OSError:
+                    pass
+    webbrowser.open(url)
 if __name__=='__main__':
     check()
     if '--check' in sys.argv:sys.exit()
@@ -145,6 +161,10 @@ if __name__=='__main__':
     with ThreadingHTTPServer(('127.0.0.1',0),API) as server:
         url='http://127.0.0.1:'+str(server.server_port)
         print('Orbit is running at',url,'\nKeep this window open. Ctrl+C stops the server.',flush=True)
-        threading.Timer(.5,lambda:webbrowser.open(url+("?check" if "--diagnose" in sys.argv else ""))).start()
+        params=[]
+        if '--diagnose' in sys.argv:params.append('check')
+        if '--camera' in sys.argv:params.append('camera=1')
+        launch=url+('?'+'&'.join(params) if params else '')
+        threading.Timer(.5,lambda:open_browser(launch)).start()
         try:server.serve_forever()
         except KeyboardInterrupt:pass

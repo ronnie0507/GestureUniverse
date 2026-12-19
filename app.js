@@ -11,7 +11,7 @@ const planets=[
  ['Neptune','#436fdc','The outermost planet has some of the fastest winds in the solar system. A single orbit lasts nearly 165 Earth years.','49,244','164.8 years']
 ]
 let view,models,selected=5,wide=false,timer,sequenceType='Recorded LSTM',running=false,busy=false,tracker,stream,mem=[],lastHand=null
-let testedFrames=0,foundHand=false,paused=false,realMem=[],motionLatched=false,idleFrames=0,seekTime=0
+let cameraAttempt=0,trackerPromise=null,testedFrames=0,foundHand=false,paused=false,realMem=[],motionLatched=false,idleFrames=0,seekTime=0
 let lastPose='',repeat=0,latched='',nextMove=0,prevVideo=-1,frameId=0,lastTick=0,prevGap=null
 const pct=x=>(x*100).toFixed(1)+'%'
 function message(s,ms=2600){clearTimeout(timer);$('toast').textContent=s;$('toast').style.opacity=1;if(ms)timer=setTimeout(()=>$('toast').style.opacity=0,ms)}
@@ -166,41 +166,69 @@ function frame(t){
    const detected=tracker.detectForVideo(v,start).landmarks
    if(++testedFrames===5)checkState('camCheck','Camera · Live '+v.videoWidth+' × '+v.videoHeight,true)
    if(!foundHand&&detected.some(h=>h.length===21)){foundHand=true;checkState('handCheck','Tracking · 21 hand landmarks detected',true)}
-   if(!$('modal').open&&$('checks').hidden)track(detected,t,start)
+   if(view&&models&&!$('modal').open&&$('checks').hidden)track(detected,t,start)
    else {skeleton(detected);resetTracking()}
   }
   frameId=requestAnimationFrame(frame)
  }catch(e){console.error(e);stop();message('Tracking interrupted. Restart the camera.',5000)}
 }
 function stop(){
- running=false;cancelAnimationFrame(frameId);
+ cameraAttempt++;busy=false;$('cam').disabled=false;running=false;cancelAnimationFrame(frameId);
  $('testCam').textContent='Test webcam';checkState('camCheck','Camera · Off');checkState('handCheck','Tracking · Waiting')
  stream?.getTracks().forEach(t=>t.stop());stream=null
  $('feed').srcObject=null;$('empty').style.display='grid';$('live').textContent='OFF'
  $('cameraLabel').textContent='Enable camera';$('cam').classList.remove('on');resetTracking();skeleton([])
  showPose('Manual mode',0,'Drag to rotate · Scroll to zoom')
 }
-$('cam').onclick=async()=>{
- if(running){stop();return}
- if(!view||!models)return message('Wait for the scene to finish loading.')
- if(busy)return
- testedFrames=0;foundHand=false;checkState('camCheck','Camera · Starting…');checkState('handCheck','Tracking · Show your palm');busy=true;$('cam').disabled=true;$('cameraLabel').textContent='Starting…'
- try{
-  if(!tracker){
-   message('Loading hand tracking for the first time…',0)
-   const {FilesetResolver,HandLandmarker}=await import('/vision_bundle.mjs')
-   const wasm=await FilesetResolver.forVisionTasks(location.origin+'/wasm')
-   tracker=await HandLandmarker.createFromOptions(wasm,{baseOptions:{modelAssetPath:'/hand_landmarker.task',delegate:'CPU'},runningMode:'VIDEO',numHands:2,minTrackingConfidence:.55,minHandDetectionConfidence:.55})
-  }
-  message('Allow camera access in your browser.',0)
-  stream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:640},height:{ideal:480},facingMode:'user'},audio:false})
-  $('feed').srcObject=stream;await $('feed').play()
-  stream.getVideoTracks()[0].onended=stop
-  running=true;$('testCam').textContent='Stop camera';$('empty').style.display='none';$('live').textContent='LIVE';$('cam').classList.add('on')
-  $('cameraLabel').textContent='Stop camera';message('Show your hand to begin');frameId=requestAnimationFrame(frame)
- }catch(e){console.error(e);stop();checkState('camCheck','Camera · '+e.name,false);checkState('handCheck',tracker?'Tracking · No camera stream':'Tracking · Files unavailable',false);message(tracker?'Camera unavailable. Check permission and close other camera apps.':'Tracking files unavailable. Check your connection and retry.',6500)}
- finally{busy=false;$('cam').disabled=false}
+async function loadTracker(){
+ if(tracker)return tracker
+ if(!trackerPromise)trackerPromise=(async()=>{
+  const {FilesetResolver,HandLandmarker}=await import('/vision_bundle.mjs')
+  const wasm=await FilesetResolver.forVisionTasks(location.origin+'/wasm')
+  tracker=await HandLandmarker.createFromOptions(wasm,{baseOptions:{modelAssetPath:'/hand_landmarker.task',delegate:'CPU'},runningMode:'VIDEO',numHands:2,minTrackingConfidence:.55,minHandDetectionConfidence:.55})
+  return tracker
+ })().catch(e=>{trackerPromise=null;throw e})
+ return trackerPromise
 }
+async function startCamera(){
+ if(running){stop();return}
+ if(busy)return
+ const attempt=++cameraAttempt
+ testedFrames=0;foundHand=false;busy=true;$('cam').disabled=true
+ checkState('camCheck','Camera · Waiting for permission');checkState('handCheck','Tracking · Waiting')
+ $('cameraLabel').textContent='Allow camera';message('Allow camera access in Brave to continue.',0)
+ try{
+  if(!navigator.mediaDevices?.getUserMedia)throw new Error('Camera access requires localhost or HTTPS')
+  const acquired=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:640},height:{ideal:480},facingMode:'user'},audio:false})
+  if(attempt!==cameraAttempt){acquired.getTracks().forEach(t=>t.stop());return}
+  stream=acquired
+  $('feed').srcObject=stream;await $('feed').play()
+  if(attempt!==cameraAttempt)return
+  stream.getVideoTracks()[0].onended=()=>{if(attempt===cameraAttempt)stop()}
+  running=true;busy=false;$('cam').disabled=false
+  $('testCam').textContent='Stop camera';$('empty').style.display='none';$('live').textContent='LIVE';$('cam').classList.add('on')
+  $('cameraLabel').textContent='Stop camera'
+  checkState('camCheck','Camera · Live '+$('feed').videoWidth+' × '+$('feed').videoHeight,true)
+  checkState('handCheck','Tracking · Loading engine…')
+  message('Camera connected. Loading hand tracking…',0)
+  try{
+   await loadTracker()
+   if(attempt!==cameraAttempt||!running)return
+   checkState('handCheck','Tracking · Ready (show your hand)',true)
+   message('Show your hand to begin');prevVideo=-1;lastTick=0;frameId=requestAnimationFrame(frame)
+  }catch(e){
+   if(attempt!==cameraAttempt)return
+   console.error(e);checkState('handCheck','Tracking · Download failed',false)
+   message('Camera works. Tracking files could not load. Check your internet, then stop and restart the camera.',0)
+  }
+ }catch(e){
+  if(attempt!==cameraAttempt)return
+  console.error(e);stop()
+  const reason=e.name==='NotAllowedError'?'Permission denied. In Brave, use the address-bar camera/site icon and allow camera for this localhost site.':e.name==='NotReadableError'?'Camera is in use or blocked by Windows. Close other camera apps and retry.':e.name==='NotFoundError'?'No webcam detected. Check the camera connection.':e.message||e.name
+  checkState('camCheck','Camera · '+e.name,false);checkState('handCheck','Tracking · No camera stream',false);message(reason,0)
+ }finally{if(attempt===cameraAttempt){busy=false;$('cam').disabled=false}}
+}
+$('cam').onclick=startCamera
 addEventListener('pagehide',stop)
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&running)stop()})
 function checkState(id,value,ok){
@@ -225,14 +253,16 @@ function verifyFrame(){
 $('hideChecks').onclick=()=>$('checks').hidden=true
 $('recheck').onclick=()=>{$('checks').hidden=false;dbTest();verifyFrame();if(models)modelTest()}
 $('testCam').onclick=()=>{if(!busy)$('cam').click()}
-if(location.search==='?check')$('checks').hidden=false
+const startupParams=new URLSearchParams(location.search)
+if(startupParams.has('check'))$('checks').hidden=false
 dbTest()
 
 async function boot(){
  try{
   models=await(await fetch('/trained.json')).json();modelTest()
   const {universe}=await import('/view.js')
-  view=universe($('scene'),planets,choose);view.choose(selected);view.overview(wide);setTimeout(verifyFrame,750);message('Drag to rotate · Scroll to zoom')
+  view=universe($('scene'),planets,choose);view.choose(selected);view.overview(wide);setTimeout(verifyFrame,750);if(!busy&&!running)message('Drag to rotate · Scroll to zoom')
  }catch(e){console.error(e);checkState('renderCheck','3D · Startup failed',false);message('Scene unavailable. Check WebGL and your internet connection, then reload.',0)}
 }
+if(startupParams.get('camera')==='1')startCamera()
 boot()

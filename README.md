@@ -27,3 +27,5 @@ The Git history records source recovery, trained models, backend, frontend and v
 Clone this repository into `D:\GestureUniverse` (or open that existing checkout), install Python 3.11 or newer if needed, then double-click `Start.cmd`. The server prints a localhost URL and opens the browser. Ctrl+C stops it. `CacheAssets.cmd` downloads vendor assets ahead of a demonstration. Node is optional for running the included model tests and retraining.
 
 See [DL training and metrics](DL_Training/README.md), [integration](DL_Training/Integration.md), and [development stages and tests](DL_Training/Development_Stages.md).
+
+Start.cmd now prefers Brave on Windows and opens a camera permission request immediately. On first run the webcam preview can become visible while the hand-tracking engine downloads. If Brave has denied permission previously, allow the Camera permission for the localhost origin using the address-bar site controls, then retry.
