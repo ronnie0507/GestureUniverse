@@ -147,7 +147,7 @@ def open_browser(url):
         for candidate in candidates:
             if candidate and Path(candidate).is_file():
                 try:
-                    subprocess.Popen([candidate,'--new-window',url])
+                    subprocess.Popen([candidate,'--new-window','--start-maximized',url])
                     return
                 except OSError:
                     pass
